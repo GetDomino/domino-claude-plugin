@@ -60,7 +60,7 @@ Quest views expose each missing prerequisite as a discriminated value with `kind
 
 Choose `once()` for one successful completion per participant, or `keyed(ctx => key)` for one per author-defined key. Write it as a function of the builders, `completion: ({ keyed }) => keyed(({ tracker, settings }) => tracker.record.id)`, to type the key's context from the quest: `tracker` is non-null and typed for a tracker trigger, and `settings` has the quest's settings. An inline `completion: keyed(...)` still works, with a nullable, untyped `tracker` and no `settings`. The builders also include `once`, `streak` and `progress`. The key is scoped to the project, quest and participant, or with `keyed(fn, { across: "members" })` to the [project and quest](https://console.domino.run/docs/concepts/quests#keys-shared-by-members) (`key-used`), and must stay stable across deployments. For announcement reactions use the message ID; for a daily quest use `ctx.calendar.day().key`, the project-calendar key for `ctx.eligibleAt`. `completed(quest)` means ever completed unless it has an explicit period scope.
 
-Only `keyed(...)` uses an evaluator's key: `decision.accept({ completionKey })` or `decision.review({ completionKey })` takes precedence over its key callback. The other policies ignore it: `once()` and `streak(...)` key their own completions, `progress(...)` keys each action with `distinct(...)`, and a content quest's key is its content item. `runQuest` reports such a key in `run.diagnostics` (code `completion-key-ignored`); the run is otherwise unchanged.
+Only `keyed(...)` uses an evaluator's key: `decision.accept({ completionKey })` or `decision.review({ completionKey })` takes precedence over its key callback. The other policies ignore it: `once()` and `streak(...)` key their own completions, `progress(...)` keys each action with `distinct(...)`, and a content quest's key is its content item. `runQuest` reports such a key in `run.diagnostics` (code `completion-key-ignored`); the run is otherwise unchanged. To key a manual quest by what the member submitted, return the key from the evaluator: see [once per submitted value](#once-per-submitted-value).
 
 `ctx.eligibleAt` is fixed when admitted: the record's `occurredAt` for a tracker trigger, the admission time otherwise. A tracker record's ID and `observedAt` deduplicate delivery; they are not the completion key. Only an accepted completion consumes a key. A rejected attempt stays rejected, but a later record can try an unconsumed key.
 
@@ -82,6 +82,23 @@ Admission pins the release and prerequisite result. Pausing stops new admissions
 Install `discord-announcements` for the first integration example. Its quest triggers from a `discord.reactions()` tracker and checks the configured channel, the emoji and `data.messagePublishedAt` in quest code. The gateway records the reaction addition; do not query current reactions to cancel it. Unseen replayed events with unknown timing are skipped and reported as coverage gaps. Manual Discord membership remains `ctx.discord.member()`. Use `discord.grantRole(roleId)` for a declared role reward; no arbitrary Discord writes are exposed. See [Discord trackers](trackers.md#discord-trackers), and X verification below for X reads.
 
 A trusted customer backend reports activity as records of a custom tracker: declare `customSource(namespace, { identities, data })` and send records with `management.trackers.ingest(tracker, { actionId, records })` using a key with `ingest` permission. Name the member through the account the activity came from (`wallet`, `x` or `discord`), or your app's own user ID as an `app:<name>` identity linked by your [app login](https://console.domino.run/docs/build/app-login) integration, so Relay attributes it through the member's verified link, or with a `member` identity when the backend vouches for the member ID. Tell kinds of activity apart with a `data` field that the trigger's `where` selects, or with separate trackers. Ingestion never joins the member to the project: a trigger skips an unjoined member with `not-joined`. Use stable record IDs on retries and server-side action times, never browser claims. Matching quests can grant real rewards from these records; keep the key on the server.
+
+### Once per submitted value
+
+The key callback has no typed submission. To complete a manual quest once per thing the member submits, such as once per X post, normalize the input in `evaluate` and return it as `completionKey`, so two links to one post share a key. Add `{ across: "members" }` when the post may pay only once in total, and a budget to cap how many a member is paid for:
+
+```text
+completion: keyed(() => { throw new Error("evaluate must accept with a completionKey") }, { across: "members" }),
+budgets: [budget({ key: "x-posts-per-week", scope: "member", period: "week", limit: 5, cost: 1 })],
+async evaluate(ctx) {
+  const postId = xPostId(ctx.input.value)
+  if (!postId) return decision.reject({ reason: "Submit an X post URL." })
+  // Read the post and check that the member wrote it before accepting.
+  return decision.accept({ completionKey: `x-post:${postId}` })
+},
+```
+
+The callback runs only for an accept or review that returns no `completionKey`, so a throwing callback catches a path that forgets one. [Text and URL submissions](verification.md#text-and-url-submissions) covers reading the post and checking its author.
 
 ## Republishing and automatic quests
 
