@@ -47,12 +47,13 @@ Act as each member, then move their clock. Each test member has their own clock:
 ```sh
 domino test-members act MEMBER QUEST --json                                    # claim
 domino test-members act MEMBER QUEST --input '{"kind":"text","value":"gm"}' --json
+domino test-members act MEMBER QUEST --input '{"kind":"quiz","answers":{"q1":"a"}}' --json  # answers the active release
 domino test-members act MEMBER QUEST --wait --json                             # the settled attempt: status, reason, code
 domino test-members advance MEMBER --days 1 --json
 domino test-members advance MEMBER --minutes 90 --json                         # or --hours N, --to INSTANT
 ```
 
-`act` answers the queued attempt. With `--wait` it reads the attempt until it is no longer queued, evaluating or deferred, and prints it with its `status`, `reason` and `code`; after `--timeout` seconds (default 60) it prints the attempt as it stands. Reading the attempt also needs `read`, which a personal API key may not carry.
+A quiz input's `release` is optional for a test member: without it, the answers are checked against the quest's active release. A `release` naming another release is refused with `stale-quiz`. `act` answers the queued attempt. With `--wait` it reads the attempt until it is no longer queued, evaluating or deferred, and prints it with its `status`, `reason` and `code`; after `--timeout` seconds (default 60) it prints the attempt as it stands. Reading the attempt also needs `read`, which a personal API key may not carry.
 
 Every `test-members` change takes `--action-id ID`: any 1–100 letters, digits, `-` or `_`, the same rule as the management client's `actionId`. The CLI sends it as the change's `actionId` without saving an operation, so a simulation can name each action once (`app-sim-12-3-s2-t0`) and retry it from the CLI or the management client alike. Repeat it only with the same input. `--operation-id UUID` instead saves the change in the operation journal; the two can't be combined.
 

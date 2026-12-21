@@ -117,7 +117,7 @@ The state changed since the caller read it. Nothing was written. Read the curren
 | `trigger-changed`, `filter-changed`                                            | A tracker trigger or its record filter no longer matches the recorded outcome.      |
 | `invalid-cursor`                                                               | The page cursor is malformed, expired, or from other filters: start again from the first page. |
 | `stale-session`                                                               | The participant session changed since the app read it.                              |
-| `quest-updated`, `stale-quiz`                                                  | The quest or quiz changed since the participant loaded it.                          |
+| `quest-updated`, `stale-quiz`                                                  | The quest or quiz changed since the participant loaded it, or a member's quiz answers name no release. |
 
 The [participant API](participant-api.md#client-conventions) describes the participant client's reload behavior.
 
